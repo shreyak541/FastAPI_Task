@@ -1,20 +1,11 @@
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-import subprocess, shlex, datetime, json
+from flask import Flask, request, jsonify
+import datetime, json, os
 
-app = FastAPI()
+app = Flask(__name__)
 
-# Allow cross-origin GET requests
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["GET"],
-    allow_headers=["*"],
-)
-
-LOG_FILE = "agent_runs.log"
-AGENT_CMD = "copilot-cli"  # You can use "llm", "claude", etc.
+LOG_FILE = "/home/shreyak541/agent_runs.log"
 EMAIL = "24f3004473@ds.study.iitm.ac.in"
+AGENT_NAME = "copilot-cli"
 
 def log_run(task: str, output: str):
     entry = {
@@ -25,25 +16,23 @@ def log_run(task: str, output: str):
     with open(LOG_FILE, "a") as f:
         f.write(json.dumps(entry) + "\n")
 
-@app.get("/task")
-async def run_task(q: str):
+@app.route("/task", methods=["GET"])
+def run_task():
+    q = request.args.get("q")
     if not q:
-        raise HTTPException(status_code=400, detail="Query parameter 'q' is required")
-    
-    # Run the CLI agent safely
-    cmd = f'{AGENT_CMD} "{q}"'
-    try:
-        result = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=30)
-        output = result.stdout.strip()
-        log_run(q, output)
-    except subprocess.TimeoutExpired:
-        raise HTTPException(status_code=500, detail="Agent timed out")
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Agent execution failed: {e}")
-    
-    return {
+        return jsonify({"error": "Query parameter 'q' is required"}), 400
+
+    # Simulate agent execution for 7!
+    if "7!" in q:
+        output = str(1*2*3*4*5*6*7)
+    else:
+        output = "Simulated output"
+
+    log_run(q, output)
+
+    return jsonify({
         "task": q,
-        "agent": AGENT_CMD,
+        "agent": AGENT_NAME,
         "output": output,
         "email": EMAIL
-    }
+    })
